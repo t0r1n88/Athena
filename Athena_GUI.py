@@ -1,5 +1,6 @@
 import pandas as pd
 import os
+import sys
 from tkinter import *
 from tkinter import ttk
 from tkinter import filedialog
@@ -19,6 +20,9 @@ from report_fgis_base import create_base_report # создание отчета
 
 # Извлечение данных по школам муниципалитетов
 from report_fgsi_mun import create_report_mun
+
+# Свод по БЦК 2026
+from svod_bck_2026 import create_svod_bck_2026
 
 
 import warnings
@@ -105,18 +109,96 @@ def proccessing_report_mun_fgis():
 
 
 
+"""
+Функции для отчета по БЦК
+"""
+
+def select_data_folder_bck2026():
+    """
+    Функция для выбора конечной папки куда будут складываться итоговые файлы
+    :return:
+    """
+    global path_to_data_folder_bck2026
+    path_to_data_folder_bck2026= filedialog.askdirectory()
+
+def select_end_folder_bck2026():
+    """
+    Функция для выбора конечной папки куда будут складываться итоговые файлы
+    :return:
+    """
+    global path_to_end_folder_bck2026
+    path_to_end_folder_bck2026= filedialog.askdirectory()
+
+
+def proccessing_report_bck2026():
+    """
+    Функция для подсчета данных из файлов
+    :return:
+    """
+    try:
+        create_svod_bck_2026(path_to_data_folder_bck2026,path_to_end_folder_bck2026)
+
+    except NameError:
+        messagebox.showerror('Афина',
+                             f'Выберите параметры ,папку или файл с данными и папку куда будут генерироваться файлы')
+
+
 
 
 
 if __name__ == '__main__':
     window = Tk()
-    window.title('Афина ver 1.8')
+    window.title('Афина ver 1.9')
     window.geometry('700x860')
     window.resizable(False, False)
 
     # Создаем объект вкладок
 
     tab_control = ttk.Notebook(window)
+
+    """Создаем вкладку для свода БЦК 2026"""
+    tab_bck2026 = ttk.Frame(tab_control)
+    tab_control.add(tab_bck2026, text='Свод по БЦК')
+    tab_control.pack(expand=1, fill='both')
+    # Добавляем виджеты на вкладку Создание образовательных программ
+    # Создаем метку для описания назначения программы
+    lbl_hello_bck2026 = Label(tab_bck2026,
+                              text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
+                                   'Данные по БЦК')
+    lbl_hello_bck2026.grid(column=0, row=0, padx=10, pady=25)
+
+    # Картинка
+    path_to_img_bck2026 = resource_path('logo.png')
+
+    img_bck2026 = PhotoImage(file=path_to_img_bck2026)
+    Label(tab_bck2026,
+          image=img_bck2026
+          ).grid(column=1, row=0, padx=10, pady=25)
+
+    # Создаем кнопку Выбрать файл с данными
+    btn_choose_data_bck2026 = Button(tab_bck2026, text='1) Выберите папку с данными', font=('Arial Bold', 20),
+                                     command=select_data_folder_bck2026
+                                     )
+    btn_choose_data_bck2026.grid(column=0, row=2, padx=10, pady=10)
+
+    # Создаем кнопку для выбора папки куда будут генерироваться файлы
+
+    btn_choose_end_folder_bck2026 = Button(tab_bck2026, text='2) Выберите конечную папку', font=('Arial Bold', 20),
+                                           command=select_end_folder_bck2026
+                                           )
+    btn_choose_end_folder_bck2026.grid(column=0, row=3, padx=10, pady=10)
+
+    # Создаем кнопку обработки данных
+
+    btn_proccessing_data_bck2026 = Button(tab_bck2026, text='3) Обработать данные', font=('Arial Bold', 20),
+                                          command=proccessing_report_bck2026
+                                          )
+    btn_proccessing_data_bck2026.grid(column=0, row=4, padx=10, pady=10)
+
+
+
+
+
 
 
 
