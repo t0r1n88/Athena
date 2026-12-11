@@ -25,7 +25,7 @@ from report_fgsi_mun import create_report_mun
 from svod_bck_2026 import create_svod_bck_2026
 
 # Свод по членам ГЭК для ДЭ
-from create_svod_gak import processing_svod_gak
+from create_svod_gak_da import processing_svod_gak
 
 
 import warnings

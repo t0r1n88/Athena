@@ -1,5 +1,5 @@
 """
-Скрипт для создания свода членов ГЭК
+Скрипт для создания свода членов ГЭК для ДЭ
 """
 import string
 
@@ -47,7 +47,10 @@ def process_number(val):
     return f"+7 ({digits[0:3]}) {digits[3:6]}-{digits[6:8]}-{digits[8:10]}"
 
 
-
+def cap_after_hyphen(x):
+    if not isinstance(x, str):
+        return x
+    return '-'.join(part.capitalize() for part in x.split('-'))
 
 
 
@@ -111,6 +114,8 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                 # Колонки, которые нужно почистить
                 cols_to_clean = ['Фамилия','Имя','Место работы', 'Должность', 'Email', 'Телефон']
 
+                text_cols = ['Фамилия','Имя','Отчество (обязательно при наличии)','Место работы', 'Должность']
+
                 # Только для этих колонок, только для строковых ячеек
                 for col in cols_to_clean:
                     if col not in temp_df.columns:
@@ -121,6 +126,18 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                         .str.replace(r'[\s\u200b\ufeff\xa0]+', ' ', regex=True)  # сжать пробелы до одного
                         .str.strip()  # срезать края
                     )
+                for col in text_cols:
+                    if col not in temp_df.columns:
+                        continue
+                    temp_df[col] = (
+                        temp_df[col]
+                        .astype('string')  # pd.NA вместо NaN, не 'nan'
+                        .str.strip()  # срезать края
+                    )
+
+
+                # Очищаем от пробельных символов в начале и конце
+
 
                 if 'Email' in temp_df.columns:
                     temp_df['Email'] = (
@@ -161,10 +178,14 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                 if count_error != 0:
                     continue
 
+                # Делаем ФИО с заглавной буквы
+                temp_df[['Фамилия', 'Имя', 'Отчество (обязательно при наличии)']] = temp_df[
+                    ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)']].apply(
+                    lambda col: col.map(cap_after_hyphen))
+
                 # Приводим телефон к формату
                 processed_series = temp_df['Телефон'].apply(process_number)
 
-                # temp_df['Телефон'] = temp_df['Телефон'].apply(process_number)
                 mask_errors = processed_series.isna() & temp_df['Телефон'].notna()
 
                 for idx in temp_df.index[mask_errors]:
@@ -189,10 +210,10 @@ def processing_svod_gak(data_folder:str, end_folder:str):
 
 
 
+
                 temp_df.insert(0,'Название файла',name_file)
                 main_df = pd.concat([main_df,temp_df])
 
-        # приводим номера телефонов к типу
 
         svod_main_df = pd.pivot_table(main_df,index='Название файла',
                                       values='Фамилия',
@@ -203,6 +224,7 @@ def processing_svod_gak(data_folder:str, end_folder:str):
 
         svod_main_df = svod_main_df.reset_index()
 
+        main_df = main_df.astype(object).where(pd.notna(main_df), None)
 
         svod__wb = write_df_aligment_to_excel(
             {'Общий список': main_df,'Свод по количеству':svod_main_df
@@ -226,7 +248,7 @@ def processing_svod_gak(data_folder:str, end_folder:str):
         for org in lst_org:
             temp_otd_df = main_df[main_df['Название файла'] == org]
 
-            temp_otd_df.drop(columns=['Название файла'],inplace=True)
+            temp_otd_df = temp_otd_df.drop(columns=['Название файла'])
 
             svod_temp_wb = write_df_aligment_to_excel(
                 {'Лист1': temp_otd_df}, write_index=False)
