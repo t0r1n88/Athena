@@ -27,6 +27,9 @@ from svod_bck_2026 import create_svod_bck_2026
 # Свод по членам ГЭК для ДЭ
 from create_svod_gak_da import processing_svod_gak
 
+# Свод по экспертам ДЭ
+from create_svod_expert_da import processing_svod_expert_da
+
 
 import warnings
 warnings.filterwarnings('ignore', category=UserWarning, module='openpyxl')
@@ -182,6 +185,42 @@ def proccessing_report_com_gak_2026():
 
 
 
+"""
+Функции для свода экспертов для ДЭ
+"""
+
+def select_data_folder_expert_da_2026():
+    """
+    Функция для выбора конечной папки куда будут складываться итоговые файлы
+    :return:
+    """
+    global path_to_data_folder_expert_da_2026
+    path_to_data_folder_expert_da_2026= filedialog.askdirectory()
+
+def select_end_folder_expert_da_2026():
+    """
+    Функция для выбора конечной папки куда будут складываться итоговые файлы
+    :return:
+    """
+    global path_to_end_folder_expert_da_2026
+    path_to_end_folder_expert_da_2026= filedialog.askdirectory()
+
+
+def proccessing_report_expert_da_2026():
+    """
+    Функция для подсчета данных из файлов
+    :return:
+    """
+    try:
+        processing_svod_expert_da(path_to_data_folder_expert_da_2026,path_to_end_folder_expert_da_2026)
+
+    except NameError:
+        messagebox.showerror('Афина',
+                             f'Выберите параметры ,папку или файл с данными и папку куда будут генерироваться файлы')
+
+
+
+
 
 
 
@@ -199,13 +238,14 @@ if __name__ == '__main__':
     tab_control = ttk.Notebook(window)
 
     tab_com_gak_2026 = ttk.Frame(tab_control)
-    tab_control.add(tab_com_gak_2026, text='Свод ГЭК')
+    tab_control.add(tab_com_gak_2026, text='Свод ГЭК ДЭ')
     tab_control.pack(expand=1, fill='both')
     # Добавляем виджеты на вкладку Создание образовательных программ
     # Создаем метку для описания назначения программы
     lbl_hello_com_gak_2026 = Label(tab_com_gak_2026,
                                    text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
-                                        'Программа для проверки и исправления ошибок в списках членов ГЭК')
+                                        'Программа для проверки и исправления ошибок в списках членов ГЭК\n'
+                                        'для последующей загрузки в https://dp.firpo.ru/')
     lbl_hello_com_gak_2026.grid(column=0, row=0, padx=10, pady=25)
 
     # Картинка
@@ -217,7 +257,7 @@ if __name__ == '__main__':
           ).grid(column=1, row=0, padx=10, pady=25)
 
     # Создаем кнопку Выбрать файл с данными
-    btn_choose_data_com_gak_2026 = Button(tab_com_gak_2026, text='1) Выберите папку с данными', font=('Arial Bold', 20),
+    btn_choose_data_com_gak_2026 = Button(tab_com_gak_2026, text='1) Выберите папку со списками\n членов ГЭК', font=('Arial Bold', 20),
                                           command=select_data_folder_com_gak_2026
                                           )
     btn_choose_data_com_gak_2026.grid(column=0, row=2, padx=10, pady=10)
@@ -236,6 +276,52 @@ if __name__ == '__main__':
                                                command=proccessing_report_com_gak_2026
                                                )
     btn_proccessing_data_com_gak_2026.grid(column=0, row=4, padx=10, pady=10)
+
+
+
+
+    tab_expert_da_2026 = ttk.Frame(tab_control)
+    tab_control.add(tab_expert_da_2026, text='Свод Эксперты ДЭ')
+    tab_control.pack(expand=1, fill='both')
+    # Добавляем виджеты на вкладку Создание образовательных программ
+    # Создаем метку для описания назначения программы
+    lbl_hello_expert_da_2026 = Label(tab_expert_da_2026,
+                                     text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
+                                          'Программа для проверки и исправления ошибок в списках экспертов ДЭ\n'
+                                          'для последующей загрузки в https://dp.firpo.ru/')
+    lbl_hello_expert_da_2026.grid(column=0, row=0, padx=10, pady=25)
+
+    # Картинка
+    path_to_img_expert_da_2026 = resource_path('logo.png')
+
+    img_expert_da_2026 = PhotoImage(file=path_to_img_expert_da_2026)
+    Label(tab_expert_da_2026,
+          image=img_expert_da_2026
+          ).grid(column=1, row=0, padx=10, pady=25)
+
+    # Создаем кнопку Выбрать файл с данными
+    btn_choose_data_expert_da_2026 = Button(tab_expert_da_2026, text='1) Выберите папку со списками\n экспертов',
+                                            font=('Arial Bold', 20),
+                                            command=select_data_folder_expert_da_2026
+                                            )
+    btn_choose_data_expert_da_2026.grid(column=0, row=2, padx=10, pady=10)
+
+    # Создаем кнопку для выбора папки куда будут генерироваться файлы
+
+    btn_choose_end_folder_expert_da_2026 = Button(tab_expert_da_2026, text='2) Выберите конечную папку',
+                                                  font=('Arial Bold', 20),
+                                                  command=select_end_folder_expert_da_2026
+                                                  )
+    btn_choose_end_folder_expert_da_2026.grid(column=0, row=3, padx=10, pady=10)
+
+    # Создаем кнопку обработки данных
+
+    btn_proccessing_data_expert_da_2026 = Button(tab_expert_da_2026, text='3) Обработать данные',
+                                                 font=('Arial Bold', 20),
+                                                 command=proccessing_report_expert_da_2026
+                                                 )
+    btn_proccessing_data_expert_da_2026.grid(column=0, row=4, padx=10, pady=10)
+
 
 
 

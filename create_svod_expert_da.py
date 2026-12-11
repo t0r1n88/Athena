@@ -4,6 +4,8 @@
 import string
 import re
 import datetime
+
+import numpy as np
 import pandas as pd
 import openpyxl
 import time
@@ -63,6 +65,42 @@ def process_snils(val):
     else:
         return None  # Ошибка: 11 цифр
 
+def process_inn(val):
+    if pd.isna(val):
+        return val  # Пустые ячейки пропускаем (если их надо ловить как ошибку, обрабатывайте отдельно)
+
+    # 1. Оставляем только цифры
+    digits = ''.join(filter(str.isdigit, str(val)))
+
+    if len(digits) == 10 or len(digits) == 12:
+        return digits
+
+    else:
+        return None  # Ошибка: не 10 и не 12 цифр
+
+
+def process_kpp(row:pd.Series):
+    inn = row[0]
+    kpp = row[1]
+
+    if len(inn) == 10:
+        if pd.isna(kpp):
+            return kpp  # Пустые ячейки пропускаем (если их надо ловить как ошибку, обрабатывайте отдельно)
+
+        # 1. Оставляем только цифры
+        digits = ''.join(filter(str.isdigit, str(kpp)))
+        if len(digits) == 9:
+
+            return digits
+
+        else:
+            return None  # Ошибка: не 9 цифр
+    elif len(inn) == 12:
+        return 'У ИП и самозанятых нет КПП'
+    else:
+        return None
+
+
 def create_doc_convert_date(cell):
     """
     Функция для конвертации даты при создании документов
@@ -103,8 +141,58 @@ def convert_to_date(value):
         return None
 
 
+def normalize_gender(value):
+    if pd.isna(value):
+        return None
+
+    val_str = str(value).strip().lower()
+
+    if val_str.startswith('м'):
+        return 'Мужской'
+    elif val_str.startswith('ж'):
+        return 'Женский'
+
+    return None  # Если не начинается ни на М, ни на Ж, возвращаем None
 
 
+def process_region(val):
+
+    lst_reg = ['Республика Адыгея (Адыгея)', 'Республика Башкортостан', 'Республика Бурятия',
+               'Республика Алтай', 'Республика Дагестан', 'Республика Ингушетия',
+               'Кабардино-Балкарская Республика', 'Республика Калмыкия', 'Карачаево-Черкесская Республика',
+               'Республика Карелия', 'Республика Коми', 'Республика Марий Эл',
+               'Республика Мордовия', 'Республика Саха (Якутия)', 'Республика Северная Осетия - Алания',
+
+               'Республика Татарстан (Татарстан)', 'Республика Тыва', 'Удмуртская Республика',
+               'Республика Хакасия', 'Чеченская Республика', 'Чувашская Республика - Чувашия',
+               'Алтайский край', 'Краснодарский край', 'Красноярский край',
+               'Приморский край', 'Ставропольский край', 'Хабаровский край',
+               'Амурская область', 'Архангельская область', 'Астраханская область',
+
+               'Белгородская область', 'Брянская область', 'Владимирская область',
+               'Волгоградская область', 'Вологодская область', 'Воронежская область',
+               'Ивановская область', 'Иркутская область', 'Калининградская область',
+               'Калужская область', 'Камчатский край', 'Кемеровская область - Кузбасс',
+               'Кировская область', 'Костромская область', 'Курганская область',
+
+               'Курская область', 'Ленинградская область', 'Липецкая область',
+               'Магаданская область', 'Московская область', 'Мурманская область',
+               'Нижегородская область', 'Новгородская область', 'Новосибирская область',
+               'Омская область', 'Оренбургская область', 'Орловская область',
+               'Пензенская область', 'Пермский край', 'Псковская область',
+
+               'Ростовская область', 'Рязанская область', 'Самарская область',
+               'Саратовская область', 'Сахалинская область', 'Свердловская область',
+               'Смоленская область', 'Тамбовская область', 'Тверская область',
+               'Томская область', 'Тульская область', 'Тюменская область',
+               'Ульяновская область', 'Челябинская область', 'Забайкальский край',
+
+               'Ярославская область', 'г. Москва', 'г. Санкт-Петербург',
+               'Еврейская автономная область', 'Ненецкий автономный округ', 'Ханты-Мансийский автономный округ - Югра',
+               'Чукотский автономный округ', 'Ямало-Ненецкий автономный округ', 'Запорожская область',
+               'Республика Крым', 'г. Севастополь', 'Донецкая Народная Республика',
+               'Луганская Народная Республика', 'Херсонская область', 'Иные территории, включая город и космодром Байконур',
+               ]
 
 
 
@@ -120,257 +208,399 @@ def cap_after_hyphen(x):
 
 
 def processing_svod_expert_da(data_folder:str,end_folder:str):
-    t = time.localtime()
-    current_date = time.strftime('%d_%m', t)
-    current_time = time.strftime('%H_%M_%S', t)
+    try:
+        t = time.localtime()
+        current_date = time.strftime('%d_%m', t)
+        current_time = time.strftime('%H_%M_%S', t)
 
-    check_cols = ['Фамилия', 'Имя',
-                  'Отчество (обязательно при наличии)',
-                  'СНИЛС', 'Дата рождения',
-                  'Пол','Регион проживания','Наименование места работы','ИНН','КПП','Email','Телефон'
-                  ]
+        check_cols = ['Фамилия', 'Имя',
+                      'Отчество (обязательно при наличии)',
+                      'СНИЛС', 'Дата рождения',
+                      'Пол','Регион проживания','Наименование места работы','ИНН','КПП','Email','Телефон'
+                      ]
 
-    main_cols = ['Название файла']
-    main_cols.extend(check_cols)
-    main_df = pd.DataFrame(columns=main_cols)
+        main_cols = ['Название файла']
+        main_cols.extend(check_cols)
+        main_df = pd.DataFrame(columns=main_cols)
 
-    error_df = pd.DataFrame(columns=['Файл', 'Ошибка'])
+        error_df = pd.DataFrame(columns=['Файл', 'Ошибка'])
 
-    for file in os.listdir(data_folder):
-        if not file.startswith('~$') and file.endswith('.xlsx'):
-            print(file)
-            name_file = file.split('.xlsx')[0]
-            # Находим строку, где находится значение Фамилия
-            row_num = find_row_with_familiya(f'{data_folder}/{file}', word='Фамилия', col=1)
-            if row_num is None:
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'],
-                                             data=[[file, f'Первая колонка должна называться Фамилия']])
-                error_df = pd.concat([error_df, temp_error_df])
-                continue
-
-            if row_num == 1:
-                temp_df = pd.read_excel(f'{data_folder}/{file}', dtype=str)
-            else:
-                temp_df = pd.read_excel(f'{data_folder}/{file}', dtype=str, skiprows=row_num - 1)
-
-            # Делаем заглавными
-            temp_df.columns = [str(c)[:1].upper() + str(c)[1:] for c in temp_df.columns]
-            temp_df.columns = [str(col).strip() for col in temp_df.columns]  # очищаем от пробелов
-            temp_df.rename(columns={'Отчество': 'Отчество (обязательно при наличии)'}, inplace=True)
-
-            # Проверяем наличие колонок
-            diff_cols = set(check_cols).difference(set(temp_df.columns))
-            if len(diff_cols) != 0:
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'],
-                                             data=[[file, f'Не найдена колонка {diff_cols}']])
-                error_df = pd.concat([error_df, temp_error_df])
-                continue
-
-            temp_df = temp_df[check_cols]
-            temp_df.dropna(inplace=True, how='all')
-            if len(temp_df) == 0:
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[file, f'Пустой файл']])
-                error_df = pd.concat([error_df, temp_error_df])
-                continue
-
-            cols_to_clean = ['Фамилия', 'Имя', 'Наименование места работы', 'Регион проживания', 'Email', 'Телефон']
-
-            text_cols = ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)', 'Наименование места работы', 'Регион проживания']
-
-            # Только для этих колонок, только для строковых ячеек
-            for col in cols_to_clean:
-                if col not in temp_df.columns:
+        for file in os.listdir(data_folder):
+            if not file.startswith('~$') and file.endswith('.xlsx'):
+                print(file)
+                name_file = file.split('.xlsx')[0]
+                # Находим строку, где находится значение Фамилия
+                row_num = find_row_with_familiya(f'{data_folder}/{file}', word='Фамилия', col=1)
+                if row_num is None:
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'],
+                                                 data=[[file, f'Первая колонка должна называться Фамилия']])
+                    error_df = pd.concat([error_df, temp_error_df])
                     continue
-                temp_df[col] = (
-                    temp_df[col]
-                    .astype('string')  # pd.NA вместо NaN, не 'nan'
-                    .str.replace(r'[\s\u200b\ufeff\xa0]+', ' ', regex=True)  # сжать пробелы до одного
-                    .str.strip()  # срезать края
-                )
-            for col in text_cols:
-                if col not in temp_df.columns:
+
+                if row_num == 1:
+                    temp_df = pd.read_excel(f'{data_folder}/{file}', dtype=str)
+                else:
+                    temp_df = pd.read_excel(f'{data_folder}/{file}', dtype=str, skiprows=row_num - 1)
+
+                # Делаем заглавными
+                temp_df.columns = [str(c)[:1].upper() + str(c)[1:] for c in temp_df.columns]
+                temp_df.columns = [str(col).strip() for col in temp_df.columns]  # очищаем от пробелов
+                temp_df.rename(columns={'Отчество': 'Отчество (обязательно при наличии)'}, inplace=True)
+
+                # Проверяем наличие колонок
+                diff_cols = set(check_cols).difference(set(temp_df.columns))
+                if len(diff_cols) != 0:
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'],
+                                                 data=[[file, f'Не найдена колонка {diff_cols}']])
+                    error_df = pd.concat([error_df, temp_error_df])
                     continue
-                temp_df[col] = (
-                    temp_df[col]
-                    .astype('string')  # pd.NA вместо NaN, не 'nan'
-                    .str.strip()  # срезать края
-                )
 
-            # Очищаем от пробельных символов в начале и конце
+                temp_df = temp_df[check_cols]
+                temp_df.dropna(inplace=True, how='all')
+                if len(temp_df) == 0:
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[file, f'Пустой файл']])
+                    error_df = pd.concat([error_df, temp_error_df])
+                    continue
 
-            if 'Email' in temp_df.columns:
-                temp_df['Email'] = (
-                    temp_df['Email']
-                    .astype('string')
-                    .str.replace(r'\s+', '', regex=True)  # удалить ВСЕ пробелы внутри email
-                    .str.strip()
-                )
+                cols_to_clean = ['Фамилия', 'Имя', 'Наименование места работы', 'Регион проживания', 'Email', 'Телефон']
 
-            # 1. Ищем все незаполненные ячейки в указанных колонках
-            # Заменяем пробелы на пустоту только для проверки, чтобы не мутировать сам temp_df
-            # .isna() ловит NaN/None, а .str.strip() == '' ловит пустые строки и пробелы
-            empty_mask = temp_df[cols_to_clean].isna() | \
-                         temp_df[cols_to_clean].astype(str).apply(lambda x: x.str.strip() == '')
+                text_cols = ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)', 'Наименование места работы', 'Регион проживания']
 
-            count_error = 0  # счетчик ошибок
-            # 2. Проходимся по найденным проблемным ячейкам
-            for row_idx, col_name in zip(*empty_mask.values.nonzero()):
-                actual_col_name = cols_to_clean[col_name]
+                # Только для этих колонок, только для строковых ячеек
+                for col in cols_to_clean:
+                    if col not in temp_df.columns:
+                        continue
+                    temp_df[col] = (
+                        temp_df[col]
+                        .astype('string')  # pd.NA вместо NaN, не 'nan'
+                        .str.replace(r'[\s\u200b\ufeff\xa0]+', ' ', regex=True)  # сжать пробелы до одного
+                        .str.strip()  # срезать края
+                    )
+                for col in text_cols:
+                    if col not in temp_df.columns:
+                        continue
+                    temp_df[col] = (
+                        temp_df[col]
+                        .astype('string')  # pd.NA вместо NaN, не 'nan'
+                        .str.strip()  # срезать края
+                    )
 
-                # Получаем номер строки как в Excel (учитывая, что индексы в pandas начинаются с 0,
-                # а +2 нужен, если в Excel есть строка-заголовок)
-                if row_num == 1:
-                    excel_row = row_idx + 2
-                else:
-                    excel_row = row_idx + row_num + 1
+                # Очищаем от пробельных символов в начале и конце
 
-                # Формируем сообщение об ошибке
-                error_msg = f'Незаполненная ячейка в строке {excel_row} (колонка "{actual_col_name}")'
-                count_error += 1
+                if 'Email' in temp_df.columns:
+                    temp_df['Email'] = (
+                        temp_df['Email']
+                        .astype('string')
+                        .str.replace(r'\s+', '', regex=True)  # удалить ВСЕ пробелы внутри email
+                        .str.strip()
+                    )
 
-                # 3. Добавляем в общий DataFrame ошибок (используя ваш стиль)
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[file, error_msg]])
-                error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+                # 1. Ищем все незаполненные ячейки в указанных колонках
+                # Заменяем пробелы на пустоту только для проверки, чтобы не мутировать сам temp_df
+                # .isna() ловит NaN/None, а .str.strip() == '' ловит пустые строки и пробелы
+                empty_mask = temp_df[cols_to_clean].isna() | \
+                             temp_df[cols_to_clean].astype(str).apply(lambda x: x.str.strip() == '')
 
-            if count_error != 0:
-                continue
+                count_error = 0  # счетчик ошибок
+                # 2. Проходимся по найденным проблемным ячейкам
+                for row_idx, col_name in zip(*empty_mask.values.nonzero()):
+                    actual_col_name = cols_to_clean[col_name]
 
-            # Делаем ФИО с заглавной буквы
-            temp_df[['Фамилия','Имя','Отчество (обязательно при наличии)']] = temp_df[['Фамилия','Имя','Отчество (обязательно при наличии)']].apply(lambda col: col.map(cap_after_hyphen))
+                    # Получаем номер строки как в Excel (учитывая, что индексы в pandas начинаются с 0,
+                    # а +2 нужен, если в Excel есть строка-заголовок)
+                    if row_num == 1:
+                        excel_row = row_idx + 2
+                    else:
+                        excel_row = row_idx + row_num + 1
 
-            # Обрабатываем снилс
-            processed_snils = temp_df['СНИЛС'].apply(process_snils)
+                    # Формируем сообщение об ошибке
+                    error_msg = f'Незаполненная ячейка в строке {excel_row} (колонка "{actual_col_name}")'
+                    count_error += 1
 
-            mask_errors = processed_snils.isna() & temp_df['СНИЛС'].notna()
+                    # 3. Добавляем в общий DataFrame ошибок (используя ваш стиль)
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-            for idx in temp_df.index[mask_errors]:
-                bad_value = temp_df.loc[idx, 'СНИЛС']
-                digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
+                if count_error != 0:
+                    continue
 
-                # Формируем ошибку в вашем стиле
-                if row_num == 1:
-                    error_msg = f'Строка {idx + 2}: некорректный СНИЛС "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр'
-                else:
-                    error_msg = f'Строка {idx + row_num + 1}: некорректный СНИЛС "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр'
-                count_error += 1
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
-                error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+                # Делаем ФИО с заглавной буквы
+                temp_df[['Фамилия','Имя','Отчество (обязательно при наличии)']] = temp_df[['Фамилия','Имя','Отчество (обязательно при наличии)']].apply(lambda col: col.map(cap_after_hyphen))
 
-            if count_error != 0:
-                continue
+                # Обрабатываем снилс
+                processed_snils = temp_df['СНИЛС'].apply(process_snils)
 
-            temp_df['СНИЛС'] = temp_df['СНИЛС'].apply(process_snils)
+                mask_errors = processed_snils.isna() & temp_df['СНИЛС'].notna()
 
-            # Проверяем и конвертируем даты рождения
-            processed_data = temp_df['Дата рождения'].apply(convert_to_date)
+                for idx in temp_df.index[mask_errors]:
+                    bad_value = temp_df.loc[idx, 'СНИЛС']
+                    digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
 
-            mask_errors = processed_data.isna() & temp_df['Дата рождения'].notna()
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректный СНИЛС "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректный СНИЛС "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-            for idx in temp_df.index[mask_errors]:
+                if count_error != 0:
+                    continue
 
-                # Формируем ошибку в вашем стиле
-                if row_num == 1:
-                    error_msg = f'Строка {idx + 2}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
-                else:
-                    error_msg = f'Строка {idx + row_num + 1}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
-                count_error += 1
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
-                error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+                temp_df['СНИЛС'] = temp_df['СНИЛС'].apply(process_snils)
 
-            if count_error != 0:
-                continue
+                # Проверяем и конвертируем даты рождения
+                processed_data = temp_df['Дата рождения'].apply(convert_to_date)
 
-            temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(convert_to_date)
-            temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(create_doc_convert_date)
+                mask_errors = processed_data.isna() & temp_df['Дата рождения'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(convert_to_date)
+                temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(create_doc_convert_date)
+
+                # проверяем Пол
+                processed_sex = temp_df['Пол'].apply(normalize_gender)
+
+                mask_errors = processed_sex.isna() & temp_df['Пол'].notna()
+                for idx in temp_df.index[mask_errors]:
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректное значение в колонке Пол. Допустимые значение Мужской, Женский (или их  варианты начинающиеся на М(м) и Ж(ж)'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректное значение в колонке Пол. Допустимые значение Мужской, Женский (или их  варианты начинающиеся на М(м) и Ж(ж)'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                temp_df['Пол'] = temp_df['Пол'].apply(normalize_gender)
+
+
+                # Обрабатываем колонку Регион проживания
+                lst_reg = ['Республика Адыгея (Адыгея)', 'Республика Башкортостан', 'Республика Бурятия',
+                           'Республика Алтай', 'Республика Дагестан', 'Республика Ингушетия',
+                           'Кабардино-Балкарская Республика', 'Республика Калмыкия', 'Карачаево-Черкесская Республика',
+                           'Республика Карелия', 'Республика Коми', 'Республика Марий Эл',
+                           'Республика Мордовия', 'Республика Саха (Якутия)', 'Республика Северная Осетия - Алания',
+
+                           'Республика Татарстан (Татарстан)', 'Республика Тыва', 'Удмуртская Республика',
+                           'Республика Хакасия', 'Чеченская Республика', 'Чувашская Республика - Чувашия',
+                           'Алтайский край', 'Краснодарский край', 'Красноярский край',
+                           'Приморский край', 'Ставропольский край', 'Хабаровский край',
+                           'Амурская область', 'Архангельская область', 'Астраханская область',
+
+                           'Белгородская область', 'Брянская область', 'Владимирская область',
+                           'Волгоградская область', 'Вологодская область', 'Воронежская область',
+                           'Ивановская область', 'Иркутская область', 'Калининградская область',
+                           'Калужская область', 'Камчатский край', 'Кемеровская область - Кузбасс',
+                           'Кировская область', 'Костромская область', 'Курганская область',
+
+                           'Курская область', 'Ленинградская область', 'Липецкая область',
+                           'Магаданская область', 'Московская область', 'Мурманская область',
+                           'Нижегородская область', 'Новгородская область', 'Новосибирская область',
+                           'Омская область', 'Оренбургская область', 'Орловская область',
+                           'Пензенская область', 'Пермский край', 'Псковская область',
+
+                           'Ростовская область', 'Рязанская область', 'Самарская область',
+                           'Саратовская область', 'Сахалинская область', 'Свердловская область',
+                           'Смоленская область', 'Тамбовская область', 'Тверская область',
+                           'Томская область', 'Тульская область', 'Тюменская область',
+                           'Ульяновская область', 'Челябинская область', 'Забайкальский край',
+
+                           'Ярославская область', 'г. Москва', 'г. Санкт-Петербург',
+                           'Еврейская автономная область', 'Ненецкий автономный округ',
+                           'Ханты-Мансийский автономный округ - Югра',
+                           'Чукотский автономный округ', 'Ямало-Ненецкий автономный округ', 'Запорожская область',
+                           'Республика Крым', 'г. Севастополь', 'Донецкая Народная Республика',
+                           'Луганская Народная Республика', 'Херсонская область',
+                           'Иные территории, включая город и космодром Байконур',
+                           ]
+                original_regions = temp_df['Регион проживания'].copy()
+                temp_df['Регион проживания'] = temp_df['Регион проживания'].where(temp_df['Регион проживания'].isin(lst_reg), np.nan)
+
+                # mask_errors =  temp_df['Регион проживания'].isna() & temp_df['Регион проживания'].notna()
+                mask_errors = original_regions.notna() & ~original_regions.astype(str).str.strip().isin(lst_reg)
+
+                # 4. Заменяем на NA там, где есть ошибки (или где пусто)
+                temp_df['Регион проживания'] = temp_df['Регион проживания'].where(~mask_errors, None)
+                for idx in temp_df.index[mask_errors]:
+                    bad_value = original_regions.loc[idx]
+
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+
+                if count_error != 0:
+                    continue
+
+                # обрабатываем ИНН
+
+                processed_inn = temp_df['ИНН'].apply(process_inn)
+
+                mask_errors = processed_inn.isna() & temp_df['ИНН'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+                    bad_value = temp_df.loc[idx, 'ИНН']
+                    digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректный ИНН "{bad_value}" (найдено {digits_count} цифр, должно быть 10 или 12 цифр'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректный ИНН "{bad_value}" (найдено {digits_count} цифр, должно быть 10 или 12 цифр'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                temp_df['ИНН'] = temp_df['ИНН'].apply(process_inn)
+
+                # обрабатываем КПП
+
+                processed_kpp = temp_df[['ИНН','КПП']].apply(process_kpp,axis=1)
+
+                mask_errors = processed_kpp.isna() & temp_df['КПП'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+                    bad_value = temp_df.loc[idx, 'КПП']
+                    digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректный КПП "{bad_value}" (найдено {digits_count} цифр, должно быть 9 цифр для юрлица. В случае ИП или самозанятого самостоятельно удалите значение'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректный КПП "{bad_value}" (найдено {digits_count} цифр, должно быть 9 цифр для юрлица. В случае ИП или самозанятого самостоятельно удалите значение'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                temp_df['КПП'] = temp_df[['ИНН','КПП']].apply(process_kpp,axis=1)
 
 
 
-            # Обрабатываем колонку Пол
+                # Обрабатываем почту
+                is_valid_email = temp_df['Email'].astype('string').str.strip().str.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', na=False)
+                mask_errors = ~is_valid_email & temp_df['Email'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректный email'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректный email'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                # Приводим телефон к формату
+                processed_series = temp_df['Телефон'].apply(process_number)
+
+                mask_errors = processed_series.isna() & temp_df['Телефон'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+                    bad_value = temp_df.loc[idx, 'Телефон']
+                    digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректный телефон "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр и начинаться на 7 или 8)'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректный телефон "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр и начинаться на 7 или 8)'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+                temp_df['Телефон'] = temp_df['Телефон'].apply(process_number)
+
+                temp_df.insert(0, 'Название файла', name_file)
 
 
+                main_df = pd.concat([main_df, temp_df])
 
+        svod_main_df = pd.pivot_table(main_df, index='Название файла',
+                                      values='Фамилия',
+                                      aggfunc='count',
+                                      margins_name='Итого', margins=True)
 
+        svod_main_df.columns = ['Количество']
 
+        svod_main_df = svod_main_df.reset_index()
 
+        main_df = main_df.astype(object).where(pd.notna(main_df), None)
 
+        svod__wb = write_df_aligment_to_excel(
+            {'Общий список': main_df, 'Свод по количеству': svod_main_df
+             }, write_index=False)
+        svod__wb = del_sheet(svod__wb, ['Sheet', 'Sheet1', 'Для подсчета'])
+        svod__wb.save(f'{end_folder}/Свод Эксперты_{current_time}.xlsx')
 
+        svod_error_wb = write_df_aligment_to_excel(
+            {'Ошибки': error_df
+             }, write_index=False)
+        svod_error_wb = del_sheet(svod_error_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
+        svod_error_wb.save(f'{end_folder}/Ошибки_{current_time}.xlsx')
 
+        path_svod = f'{end_folder}/По отдельности'
+        if not os.path.exists(path_svod):
+            os.makedirs(path_svod)
 
+        lst_org = main_df['Название файла'].unique()
 
+        for org in lst_org:
+            temp_otd_df = main_df[main_df['Название файла'] == org]
 
+            temp_otd_df = temp_otd_df.drop(columns=['Название файла'])
 
+            svod_temp_wb = write_df_aligment_to_excel(
+                {'Лист1': temp_otd_df}, write_index=False)
+            svod_temp_wb = del_sheet(svod_temp_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
+            svod_temp_wb.save(f'{path_svod}/{org}.xlsx')
 
+        print(error_df)
 
-
-
-
-            # Приводим телефон к формату
-            processed_series = temp_df['Телефон'].apply(process_number)
-
-            mask_errors = processed_series.isna() & temp_df['Телефон'].notna()
-
-            for idx in temp_df.index[mask_errors]:
-                bad_value = temp_df.loc[idx, 'Телефон']
-                digits_count = len(''.join(filter(str.isdigit, str(bad_value))))
-
-                # Формируем ошибку в вашем стиле
-                if row_num == 1:
-                    error_msg = f'Строка {idx + 2}: некорректный телефон "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр и начинаться на 7 или 8)'
-                else:
-                    error_msg = f'Строка {idx + row_num + 1}: некорректный телефон "{bad_value}" (найдено {digits_count} цифр, должно быть 11 цифр и начинаться на 7 или 8)'
-                count_error += 1
-                temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
-                error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
-
-            if count_error != 0:
-                continue
-
-            temp_df['Телефон'] = temp_df['Телефон'].apply(process_number)
-
-            temp_df.insert(0, 'Название файла', name_file)
-            main_df = pd.concat([main_df, temp_df])
-
-    svod_main_df = pd.pivot_table(main_df, index='Название файла',
-                                  values='Фамилия',
-                                  aggfunc='count',
-                                  margins_name='Итого', margins=True)
-
-    svod_main_df.columns = ['Количество']
-
-    svod_main_df = svod_main_df.reset_index()
-
-    main_df = main_df.astype(object).where(pd.notna(main_df), None)
-
-    svod__wb = write_df_aligment_to_excel(
-        {'Общий список': main_df, 'Свод по количеству': svod_main_df
-         }, write_index=False)
-    svod__wb = del_sheet(svod__wb, ['Sheet', 'Sheet1', 'Для подсчета'])
-    svod__wb.save(f'{end_folder}/Свод Эксперты_{current_time}.xlsx')
-
-    svod_error_wb = write_df_aligment_to_excel(
-        {'Ошибки': error_df
-         }, write_index=False)
-    svod_error_wb = del_sheet(svod_error_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
-    svod_error_wb.save(f'{end_folder}/Ошибки_{current_time}.xlsx')
-
-    path_svod = f'{end_folder}/По отдельности'
-    if not os.path.exists(path_svod):
-        os.makedirs(path_svod)
-
-    lst_org = main_df['Название файла'].unique()
-
-    for org in lst_org:
-        temp_otd_df = main_df[main_df['Название файла'] == org]
-
-        temp_otd_df = temp_otd_df.drop(columns=['Название файла'])
-
-        svod_temp_wb = write_df_aligment_to_excel(
-            {'Лист1': temp_otd_df}, write_index=False)
-        svod_temp_wb = del_sheet(svod_temp_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
-        svod_temp_wb.save(f'{path_svod}/{org}.xlsx')
-
-    print(error_df)
-
+    except PermissionError as e:
+        messagebox.showerror('Афина',
+                             f'Закройте файлы созданные программой')
+    except FileNotFoundError as e:
+        messagebox.showerror('Афина',
+                             f'Не удалось создать файл с названием {e}\n'
+                             f'Выберите более короткий путь к конечной папке')
+    else:
+        messagebox.showinfo('Афина', 'Данные успешно обработаны!')
 
 
 
