@@ -226,8 +226,10 @@ def processing_svod_gak(data_folder:str, end_folder:str):
         for org in lst_org:
             temp_otd_df = main_df[main_df['Название файла'] == org]
 
+            temp_otd_df.drop(columns=['Название файла'],inplace=True)
+
             svod_temp_wb = write_df_aligment_to_excel(
-                {'Список': temp_otd_df}, write_index=False)
+                {'Лист1': temp_otd_df}, write_index=False)
             svod_temp_wb = del_sheet(svod_temp_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
             svod_temp_wb.save(f'{path_svod}/{org}.xlsx')
 
