@@ -183,6 +183,27 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                     ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)']].apply(
                     lambda col: col.map(cap_after_hyphen))
 
+                # Обрабатываем почту
+                is_valid_email = temp_df['Email'].astype('string').str.strip().str.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', na=False)
+                mask_errors = ~is_valid_email & temp_df['Email'].notna()
+
+                for idx in temp_df.index[mask_errors]:
+
+                    # Формируем ошибку в вашем стиле
+                    if row_num == 1:
+                        error_msg = f'Строка {idx + 2}: некорректное значение в колонке Email'
+                    else:
+                        error_msg = f'Строка {idx + row_num + 1}: некорректное значение в колонке Email'
+                    count_error += 1
+                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+                if count_error != 0:
+                    continue
+
+
+
+
                 # Приводим телефон к формату
                 processed_series = temp_df['Телефон'].apply(process_number)
 

@@ -10,6 +10,7 @@ import pandas as pd
 import openpyxl
 import time
 import os
+from difflib import SequenceMatcher
 from tkinter import messagebox
 from athena_supprot_functions import write_df_aligment_to_excel,del_sheet
 
@@ -155,47 +156,93 @@ def normalize_gender(value):
     return None  # Если не начинается ни на М, ни на Ж, возвращаем None
 
 
-def process_region(val):
+def standardize_regions(df, region_col, lst_reg, name_file, error_df, row_num):
+    """
+    Приводит названия регионов к эталонному списку lst_reg.
+    Если совпадение не найдено — ставит None и пишет ошибку в error_df.
+    """
 
-    lst_reg = ['Республика Адыгея (Адыгея)', 'Республика Башкортостан', 'Республика Бурятия',
-               'Республика Алтай', 'Республика Дагестан', 'Республика Ингушетия',
-               'Кабардино-Балкарская Республика', 'Республика Калмыкия', 'Карачаево-Черкесская Республика',
-               'Республика Карелия', 'Республика Коми', 'Республика Марий Эл',
-               'Республика Мордовия', 'Республика Саха (Якутия)', 'Республика Северная Осетия - Алания',
+    # 1. Подготавливаем эталонный словарь
+    # Ключ: очищенная строка (нижний регистр, без лишних символов)
+    # Значение: оригинальное название из списка
+    clean_dict = {}
+    for reg in lst_reg:
+        key = re.sub(r'[^а-яёa-z0-9]', '', str(reg).lower())
+        clean_dict[key] = reg
 
-               'Республика Татарстан (Татарстан)', 'Республика Тыва', 'Удмуртская Республика',
-               'Республика Хакасия', 'Чеченская Республика', 'Чувашская Республика - Чувашия',
-               'Алтайский край', 'Краснодарский край', 'Красноярский край',
-               'Приморский край', 'Ставропольский край', 'Хабаровский край',
-               'Амурская область', 'Архангельская область', 'Астраханская область',
+    # 2. Функция умного поиска для одной ячейки
+    def find_match(val):
+        if pd.isna(val):
+            return None
 
-               'Белгородская область', 'Брянская область', 'Владимирская область',
-               'Волгоградская область', 'Вологодская область', 'Воронежская область',
-               'Ивановская область', 'Иркутская область', 'Калининградская область',
-               'Калужская область', 'Камчатский край', 'Кемеровская область - Кузбасс',
-               'Кировская область', 'Костромская область', 'Курганская область',
+        val_str = str(val).strip()
+        if not val_str:
+            return None
 
-               'Курская область', 'Ленинградская область', 'Липецкая область',
-               'Магаданская область', 'Московская область', 'Мурманская область',
-               'Нижегородская область', 'Новгородская область', 'Новосибирская область',
-               'Омская область', 'Оренбургская область', 'Орловская область',
-               'Пензенская область', 'Пермский край', 'Псковская область',
+        # 1. Предварительная нормализация "сырых" значений
+        val_lower = val_str.lower()
 
-               'Ростовская область', 'Рязанская область', 'Самарская область',
-               'Саратовская область', 'Сахалинская область', 'Свердловская область',
-               'Смоленская область', 'Тамбовская область', 'Тверская область',
-               'Томская область', 'Тульская область', 'Тюменская область',
-               'Ульяновская область', 'Челябинская область', 'Забайкальский край',
+        # Заменяем "город" на "г", "обл" на "область", "р-ка" на "республика" и т.д.
+        val_lower = val_lower.replace('город ', 'г. ')
+        val_lower = val_lower.replace(' г.', 'г.')  # убирает пробел перед г.
+        val_lower = val_lower.replace('гор.', 'г.')
+        val_lower = val_lower.replace('обл.', 'область')
+        val_lower = val_lower.replace('обл', 'область')
+        val_lower = val_lower.replace('р-ка', 'республика')
+        val_lower = val_lower.replace('респ.', 'республика')
 
-               'Ярославская область', 'г. Москва', 'г. Санкт-Петербург',
-               'Еврейская автономная область', 'Ненецкий автономный округ', 'Ханты-Мансийский автономный округ - Югра',
-               'Чукотский автономный округ', 'Ямало-Ненецкий автономный округ', 'Запорожская область',
-               'Республика Крым', 'г. Севастополь', 'Донецкая Народная Республика',
-               'Луганская Народная Республика', 'Херсонская область', 'Иные территории, включая город и космодром Байконур',
-               ]
+        # 2. Очистка от мусора
+        val_clean = re.sub(r'[^а-яёa-z0-9]', '', val_lower)
 
+        # Попытка 1: Прямое совпадение
+        if val_clean in clean_dict:
+            return clean_dict[val_clean]
 
+        # Попытка 2: Поиск по вхождению
+        matches = []
+        for key, original_val in clean_dict.items():
+            # Проверка, что это не пустая строка
+            if val_clean and key:
+                if val_clean in key or key in val_clean:
+                    matches.append((len(key), original_val))
 
+        if matches:
+            matches.sort(reverse=True)
+            return matches[0][1]
+
+        # Попытка 3: Нечеткий поиск (опечатки)
+        best_match = None
+        best_score = 0.0
+        for key, original_val in clean_dict.items():
+            score = SequenceMatcher(None, val_clean, key).ratio()
+            if score > best_score:
+                best_score = score
+                best_match = original_val
+
+        if best_score >= 0.80:
+            return best_match
+
+        return None
+
+    # 3. Сохраняем оригинал для проверки ошибок и применяем функцию
+    original_values = df[region_col].copy()
+    df[region_col] = df[region_col].apply(find_match)
+
+    # 4. Ищем ошибки (где было значение, но стало None)
+    mask_errors = df[region_col].isna() & original_values.notna()
+
+    # 5. Записываем ошибки в датафрейм
+    for idx in df.index[mask_errors]:
+        bad_value = original_values.loc[idx]
+        if row_num == 1:
+            error_msg = f'Строка {idx+2}: не удалось найти подходящий регион для "{bad_value}"'
+        else:
+            error_msg = f'Строка {idx + row_num + 1}: не удалось найти подходящий регион для "{bad_value}"'
+
+        temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+        error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+
+    return df, error_df
 
 def cap_after_hyphen(x):
     if not isinstance(x, str):
@@ -432,28 +479,37 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                            'Луганская Народная Республика', 'Херсонская область',
                            'Иные территории, включая город и космодром Байконур',
                            ]
-                original_regions = temp_df['Регион проживания'].copy()
-                temp_df['Регион проживания'] = temp_df['Регион проживания'].where(temp_df['Регион проживания'].isin(lst_reg), np.nan)
 
-                # mask_errors =  temp_df['Регион проживания'].isna() & temp_df['Регион проживания'].notna()
-                mask_errors = original_regions.notna() & ~original_regions.astype(str).str.strip().isin(lst_reg)
+                temp_df, error_df = standardize_regions(df=temp_df,
+                    region_col='Регион проживания',
+                    lst_reg=lst_reg,
+                    name_file=name_file,
+                    error_df=error_df,
+                    row_num=row_num
+                )
+                # original_regions = temp_df['Регион проживания'].copy()
 
-                # 4. Заменяем на NA там, где есть ошибки (или где пусто)
-                temp_df['Регион проживания'] = temp_df['Регион проживания'].where(~mask_errors, None)
-                for idx in temp_df.index[mask_errors]:
-                    bad_value = original_regions.loc[idx]
-
-                    if row_num == 1:
-                        error_msg = f'Строка {idx + 2}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
-                    else:
-                        error_msg = f'Строка {idx + row_num + 1}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
-                    count_error += 1
-                    temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
-                    error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
-
-
-                if count_error != 0:
-                    continue
+                # temp_df['Регион проживания'] = temp_df['Регион проживания'].where(temp_df['Регион проживания'].isin(lst_reg), np.nan)
+                #
+                # # mask_errors =  temp_df['Регион проживания'].isna() & temp_df['Регион проживания'].notna()
+                # mask_errors = original_regions.notna() & ~original_regions.astype(str).str.strip().isin(lst_reg)
+                #
+                # # 4. Заменяем на NA там, где есть ошибки (или где пусто)
+                # temp_df['Регион проживания'] = temp_df['Регион проживания'].where(~mask_errors, None)
+                # for idx in temp_df.index[mask_errors]:
+                #     bad_value = original_regions.loc[idx]
+                #
+                #     if row_num == 1:
+                #         error_msg = f'Строка {idx + 2}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
+                #     else:
+                #         error_msg = f'Строка {idx + row_num + 1}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
+                #     count_error += 1
+                #     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                #     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+                #
+                #
+                # if count_error != 0:
+                #     continue
 
                 # обрабатываем ИНН
 
