@@ -644,7 +644,7 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
             svod_temp_wb = write_df_aligment_to_excel(
                 {'Лист1': temp_otd_df}, write_index=False)
             svod_temp_wb = del_sheet(svod_temp_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
-            svod_temp_wb.save(f'{path_svod}/{org}.xlsx')
+            svod_temp_wb.save(f'{path_svod}/И_{org}.xlsx')
 
         print(error_df)
 
