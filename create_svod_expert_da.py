@@ -68,7 +68,7 @@ def process_snils(val):
 
 def process_inn(val):
     if pd.isna(val):
-        return val  # Пустые ячейки пропускаем (если их надо ловить как ошибку, обрабатывайте отдельно)
+        return None  # Пустые ячейки пропускаем (если их надо ловить как ошибку, обрабатывайте отдельно)
 
     # 1. Оставляем только цифры
     digits = ''.join(filter(str.isdigit, str(val)))
@@ -81,8 +81,17 @@ def process_inn(val):
 
 
 def process_kpp(row:pd.Series):
-    inn = row[0]
-    kpp = row[1]
+    inn = row.iloc[0]
+    kpp = row.iloc[1]
+
+    # 1. Если ИНН пустой или NaN — ничего не делаем
+    if pd.isna(inn):
+        return None
+
+    # 2. Приводим ИНН к строке и убираем возможный ".0" (если он был float)
+    inn = str(inn).strip()
+    if inn.endswith('.0'):
+        inn = inn[:-2]
 
     if len(inn) == 10:
         if pd.isna(kpp):
@@ -117,6 +126,16 @@ def create_doc_convert_date(cell):
         return None
 
 
+def is_adult(birth_date, age=18):
+    today = datetime.date.today()
+    years = today.year - birth_date.year
+    if (today.month, today.day) < (birth_date.month, birth_date.day):
+        years -= 1
+    return years >= 18
+
+
+
+
 def convert_to_date(value):
     """
     Функция для конвертации строки в текст
@@ -125,18 +144,36 @@ def convert_to_date(value):
     """
     try:
         date_value = datetime.datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
+
+        if not is_adult(date_value.date(),age=18):
+            return None
         return date_value
+
     except ValueError:
         result = re.search(r'^\d{2}\.\d{2}\.\d{4}$', value)
         if result:
             try:
                 temp_date = datetime.datetime.strptime(result.group(0), '%d.%m.%Y')
+                if not is_adult(temp_date.date(),age=18):
+                    return None
                 return temp_date
             except ValueError:
                 # для случаев вида 45.09.2007
                 return None
         else:
-            return None
+            lst_dig = re.findall(r'\d', value)
+            if len(lst_dig) != 8:
+                return None
+            # делаем строку
+            temp_date = f'{lst_dig[0]}{lst_dig[1]}.{lst_dig[2]}{lst_dig[3]}.{lst_dig[4]}{lst_dig[5]}{lst_dig[6]}{lst_dig[7]}'
+            try:
+                temp_date = datetime.datetime.strptime(temp_date, '%d.%m.%Y')
+                if not is_adult(temp_date.date(),age=18):
+                    return None
+                return temp_date
+            except ValueError:
+                # для случаев вида 45.09.2007
+                return None
 
     except:
         return None
@@ -257,6 +294,7 @@ def cap_after_hyphen(x):
 def processing_svod_expert_da(data_folder:str,end_folder:str):
     try:
         t = time.localtime()
+        current_date = datetime.datetime.now().date()  # Получаем текущую дату
         current_date = time.strftime('%d_%m', t)
         current_time = time.strftime('%H_%M_%S', t)
 
@@ -309,7 +347,8 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     error_df = pd.concat([error_df, temp_error_df])
                     continue
 
-                cols_to_clean = ['Фамилия', 'Имя', 'Наименование места работы', 'Регион проживания', 'Email', 'Телефон']
+                cols_to_clean = ['Фамилия', 'Имя', 'Наименование места работы', 'Регион проживания', 'Email', 'Телефон','СНИЛС','Дата рождения',
+                                 'Пол','ИНН']
 
                 text_cols = ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)', 'Наименование места работы', 'Регион проживания']
 
@@ -406,9 +445,9 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
 
                     # Формируем ошибку в вашем стиле
                     if row_num == 1:
-                        error_msg = f'Строка {idx + 2}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
+                        error_msg = f'Строка {idx + 2}: некорректная дата рождения,29 или 30 февраля в невисокосный год, возраст меньше 18 лет. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
                     else:
-                        error_msg = f'Строка {idx + row_num + 1}: некорректная дата рождения. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
+                        error_msg = f'Строка {idx + row_num + 1}: некорректная дата рождения,29 или 30 февраля в невисокосный год, возраст меньше 18 лет. Требуемый формат это ДД.ММ.ГГГГ например 12.05.1983'
                     count_error += 1
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
