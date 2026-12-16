@@ -274,3 +274,131 @@ def merge_file(folder_data:str,error_df:pd.DataFrame,etalon_cols,name_file_colum
             main_df = pd.concat([main_df,temp_df])
 
     return main_df,error_df
+
+
+
+def write_df_aligment_number_header_to_excel(dct_df: dict, write_index: bool,header:int) -> openpyxl.Workbook:
+    """
+    Функция для записи датафрейма c отчетом по контингенту в файл Excel
+    :param dct_df: словарь где ключе это название создаваемого листа а значение датафрейм который нужно записать
+    :param write_index: нужно ли записывать индекс датафрейма True or False
+    :return: объект Workbook с записанными датафреймами
+    """
+    wb = openpyxl.Workbook()  # создаем файл
+    count_index = 0
+    used_name_sheet = set()
+
+    for name_sheet, df in dct_df.items():
+        short_name_sheet = name_sheet[:20]
+        short_name_sheet = re.sub(r'[\[\]\'+()<> :"?*|\\/]', '_', short_name_sheet)
+        if short_name_sheet.lower() in used_name_sheet:
+            short_name_sheet = f'{short_name_sheet}_{count_index}'
+
+        ws = wb.create_sheet(title=short_name_sheet, index=count_index)
+        used_name_sheet.add(short_name_sheet.lower())
+        count_index += 1
+
+        # Сдвиг: если header > 0, оставляем сверху пустые строки
+        start_row = (header or 0) + 1  # 1-based номер строки, куда писать заголовок
+
+        none_check = None
+        current_row = start_row
+
+        for row in dataframe_to_rows(df, index=write_index, header=True):
+            # Пропускаем "пустую" первую строку, если она иногда появляется
+            if len(row) == 1 and not row[0]:
+                none_check = True
+                # Не пишем её, а сразу идём дальше
+                continue
+
+            for col_idx, value in enumerate(row, start=1):
+                cell = ws.cell(row=current_row, column=col_idx)
+                # Защита от <NA>/NaN, которые openpyxl не умеет
+                try:
+                    import pandas as pd
+                    if pd.isna(value):
+                        value = None
+                except Exception:
+                    pass
+                cell.value = value
+            current_row += 1
+
+        if none_check and start_row > 1:
+            # Если была пустая строка в данных — удаляем её после заголовка,
+            # но только если она действительно записалась
+            # (в этой версии мы её пропускаем, поэтому удаление не требуется)
+            pass
+
+        ws = wb[short_name_sheet]
+
+        # ширина по содержимому
+        # сохраняем по ширине колонок
+        # Проходим по всем колонкам
+        for col_idx, column in enumerate(ws.columns, start=1):
+            column_letter = get_column_letter(col_idx)
+
+            # Проверяем: есть ли в колонке (кроме заголовка) нечисловые значения
+            is_numeric_column = True
+            max_length = 0
+            header_length = 0
+
+            for row_idx, cell in enumerate(column, start=1):
+                value = cell.value
+
+                # Пропускаем пустые
+                if value is None:
+                    continue
+
+                # Первая строка — заголовок, его длину запоминаем отдельно,
+                # но не используем для числовых колонок
+                if row_idx == 1:
+                    header_length = len(str(value))
+                    continue
+
+                # Проверяем, является ли значение числом
+                if not isinstance(value, (int, float)):
+                    is_numeric_column = False
+
+                # Считаем длину для текстовых колонок
+                if len(str(value)) > max_length:
+                    max_length = len(str(value))
+
+            # Настраиваем ширину и выравнивание
+            if is_numeric_column:
+                # Колонка только с числами → фиксированная ширина 10
+                ws.column_dimensions[column_letter].width = 10
+                # Включаем перенос текста для заголовка
+                ws.cell(row=1, column=col_idx).alignment = Alignment(
+                    horizontal='center', vertical='center', wrap_text=True
+                )
+            else:
+                # Текстовая колонка → ширина по содержимому или по заголовку
+                adjusted_width = max(max_length, header_length, 10) + 2
+                if adjusted_width > 60:
+                    adjusted_width = 40
+                ws.column_dimensions[column_letter].width = adjusted_width
+                # Для заголовка тоже можно включить перенос
+                ws.cell(row=1, column=col_idx).alignment = Alignment(
+                    horizontal='center', vertical='center', wrap_text=True
+                )
+
+        # Отдельно настраиваем колонку A (если нужно 30)
+        ws.column_dimensions['A'].width = 30
+        for row in range(2, len(df) + 2):
+            ws[f'A{row}'].alignment = Alignment(horizontal='left', wrap_text=True)
+
+
+        count_index += 1
+
+        column_number = 0  # номер колонки
+        # Создаем стиль шрифта и заливки
+        font = Font(color='FF000000')  # Черный цвет
+        fill = PatternFill(fill_type='solid', fgColor='ffa500')  # Оранжевый цвет
+        for row in wb[short_name_sheet].iter_rows(min_row=1, max_row=wb[short_name_sheet].max_row,
+                                            min_col=column_number, max_col=df.shape[1] + 1):  # Перебираем строки
+            if 'Итого' in str(row[column_number].value):  # делаем ячейку строковой и проверяем наличие слова Статус_
+                for cell in row:  # применяем стиль если условие сработало
+                    cell.font = font
+                    cell.fill = fill
+
+    return wb
