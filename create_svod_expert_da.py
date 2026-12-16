@@ -12,7 +12,7 @@ import time
 import os
 from difflib import SequenceMatcher
 from tkinter import messagebox
-from athena_supprot_functions import write_df_aligment_to_excel,del_sheet
+from athena_supprot_functions import write_df_aligment_to_excel,del_sheet,write_df_aligment_number_header_to_excel
 
 
 def find_row_with_familiya(path, sheet_name=None, word='Фамилия', col=1):
@@ -680,8 +680,8 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
 
             temp_otd_df = temp_otd_df.drop(columns=['Название файла'])
 
-            svod_temp_wb = write_df_aligment_to_excel(
-                {'Лист1': temp_otd_df}, write_index=False)
+            svod_temp_wb = write_df_aligment_number_header_to_excel(
+                {'Лист1': temp_otd_df}, write_index=False,header=2)
             svod_temp_wb = del_sheet(svod_temp_wb, ['Sheet', 'Sheet1', 'Для подсчета'])
             svod_temp_wb.save(f'{path_svod}/И_{org}.xlsx')
 
