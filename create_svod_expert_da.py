@@ -431,9 +431,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
-
                 temp_df['СНИЛС'] = temp_df['СНИЛС'].apply(process_snils)
 
                 # Проверяем и конвертируем даты рождения
@@ -452,8 +449,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
 
                 temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(convert_to_date)
                 temp_df['Дата рождения'] = temp_df['Дата рождения'].apply(create_doc_convert_date)
@@ -473,8 +468,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
 
                 temp_df['Пол'] = temp_df['Пол'].apply(normalize_gender)
 
@@ -526,29 +519,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     error_df=error_df,
                     row_num=row_num
                 )
-                # original_regions = temp_df['Регион проживания'].copy()
-
-                # temp_df['Регион проживания'] = temp_df['Регион проживания'].where(temp_df['Регион проживания'].isin(lst_reg), np.nan)
-                #
-                # # mask_errors =  temp_df['Регион проживания'].isna() & temp_df['Регион проживания'].notna()
-                # mask_errors = original_regions.notna() & ~original_regions.astype(str).str.strip().isin(lst_reg)
-                #
-                # # 4. Заменяем на NA там, где есть ошибки (или где пусто)
-                # temp_df['Регион проживания'] = temp_df['Регион проживания'].where(~mask_errors, None)
-                # for idx in temp_df.index[mask_errors]:
-                #     bad_value = original_regions.loc[idx]
-                #
-                #     if row_num == 1:
-                #         error_msg = f'Строка {idx + 2}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
-                #     else:
-                #         error_msg = f'Строка {idx + row_num + 1}: некорректное значение региона "{bad_value}". Значение отсутствует в утвержденном списке который находится на листе Регионы.'
-                #     count_error += 1
-                #     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
-                #     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
-                #
-                #
-                # if count_error != 0:
-                #     continue
 
                 # обрабатываем ИНН
 
@@ -569,8 +539,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
 
                 temp_df['ИНН'] = temp_df['ИНН'].apply(process_inn)
 
@@ -593,8 +561,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
 
                 temp_df['КПП'] = temp_df[['ИНН','КПП']].apply(process_kpp,axis=1)
 
@@ -615,8 +581,6 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
 
                 # Приводим телефон к формату
                 processed_series = temp_df['Телефон'].apply(process_number)

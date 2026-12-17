@@ -198,9 +198,6 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
-                if count_error != 0:
-                    continue
-
 
 
 
@@ -315,7 +312,8 @@ def processing_svod_gak(data_folder:str, end_folder:str):
 
 
 if __name__ == '__main__':
-    main_data_folder= 'data/Члены гэк'
+    main_data_folder= 'data/Члены ГЭК'
+    main_data_folder = 'data/Эксперименты'
     main_end_folder = 'data/Результат ГЭК'
 
     processing_svod_gak(main_data_folder, main_end_folder)
