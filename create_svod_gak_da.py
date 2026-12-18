@@ -7,6 +7,7 @@ import pandas as pd
 import openpyxl
 import time
 import os
+import re
 from tkinter import messagebox
 from athena_supprot_functions import write_df_aligment_to_excel,del_sheet,write_df_aligment_number_header_to_excel
 
@@ -51,6 +52,121 @@ def cap_after_hyphen(x):
     if not isinstance(x, str):
         return x
     return '-'.join(part.capitalize() for part in x.split('-'))
+
+
+
+def check_mixing(value: str):
+    """
+    Проверяет одно слово на смешение алфавитов.
+    Возвращает строку с описанием ошибки или None, если смешения нет.
+    """
+    if not isinstance(value, str):
+        return None
+
+    russian_letters = re.findall(r'[а-яА-ЯёЁ]', value)
+    english_letters = re.findall(r'[a-zA-Z]', value)
+
+    if russian_letters and english_letters:
+        if len(russian_letters) > len(english_letters):
+            return f'в слове "{value}" найдены английские буквы: {", ".join(english_letters)}'
+        elif len(russian_letters) < len(english_letters):
+            return f'в слове "{value}" найдены русские буквы: {", ".join(russian_letters)}'
+        else:
+            return f'в слове "{value}" найдены русские буквы: {", ".join(russian_letters)} и английские буквы: {", ".join(english_letters)}'
+    return None
+
+
+def find_mixing_alphabets(cell):
+    """
+    Проверяет текст на смешение алфавитов.
+    Возвращает строку-описание ошибки или None, если всё в порядке / не строка.
+    """
+    if not isinstance(cell, str):
+        return None
+
+    lst_word = re.split(r'\W', cell)
+    lst_result = [res for res in (check_mixing(w) for w in lst_word if w) if res]
+
+    if lst_result:
+        return f'в тексте "{cell}" найдено смешение русского и английского: {"; ".join(lst_result)}'
+    return None
+
+
+
+def check_duplicates_in_columns(
+    df: pd.DataFrame,
+    columns: list[str],
+    name_file: str,
+    error_df: pd.DataFrame,
+    row_num: int = 1,
+    count_error: int = 0,
+) -> tuple[pd.DataFrame, int]:
+    """
+    Проверяет указанные колонки на дубликаты значений.
+
+    :param df: датафрейм с данными
+    :param columns: список колонок для проверки (например, ['СНИЛС', 'Email', 'Телефон'])
+    :param name_file: имя файла для записи в error_df
+    :param error_df: общий датафрейм ошибок
+    :param row_num: сдвиг для определения номера строки в Excel (как у вас в других проверках)
+    :param count_error: текущий счетчик ошибок
+    :return: обновлённые (error_df, count_error)
+    """
+    def normalize_value(col_name: str, val) -> str | None:
+        """Приводит значение к каноническому виду для корректного сравнения."""
+
+
+        s = str(val).strip()
+        if not s:
+            return None
+
+        # На всякий случай — общая нормализация
+        return re.sub(r'\s+', ' ', s).lower()
+
+    for col in columns:
+        if col not in df.columns:
+            continue  # колонки нет — пропускаем
+
+        # 1. Нормализуем значения
+        normalized = df[col].apply(lambda v: normalize_value(col, v))
+
+        # 2. Находим группы дубликатов (игнорируя пустые)
+        mask_not_na = normalized.notna()
+        valid = normalized[mask_not_na]
+
+        duplicated_values = valid[valid.duplicated(keep=False)]
+
+        # 3. Группируем по нормализованному значению → список исходных индексов
+        if duplicated_values.empty:
+            continue
+
+        groups = duplicated_values.groupby(duplicated_values).groups  # {norm_value: Index([...])}
+
+        for norm_val, idx_list in groups.items():
+            # Excel-номера строк (1-based, с учётом row_num)
+            if row_num == 1:
+                excel_rows = sorted([idx + 2 for idx in idx_list])
+            else:
+                excel_rows = sorted([idx + row_num + 1 for idx in idx_list])
+            rows_str = ', '.join(map(str, excel_rows))
+            original_values = df.loc[idx_list, col].astype(str).tolist()
+            orig_str = original_values[0]
+
+            error_msg = (
+                f'Строки {rows_str}: дубликат в колонке "{col}" — '
+                f'значение "{orig_str}" встречается {len(idx_list)} раз(а)'
+            )
+
+            temp_error_df = pd.DataFrame(
+                columns=['Файл', 'Ошибка'],
+                data=[[name_file, error_msg]]
+            )
+            error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+            count_error += 1
+
+    return error_df, count_error
+
+
 
 
 
@@ -199,6 +315,24 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
 
+                # Проверяем колонки на смешение русских и английских букв
+                for col_name in ['Фамилия', 'Имя', 'Отчество (обязательно при наличии)', 'Должность','Место работы','Email']:
+                    series = temp_df[col_name]
+                    errors_series = series.apply(find_mixing_alphabets)
+                    mask_errors = errors_series.notna()
+                    for idx in temp_df.index[mask_errors]:
+                        if row_num == 1:
+                            excel_row = idx + 2
+                        else:
+                            excel_row = idx + row_num + 1
+                        error_msg = f'Строка {excel_row} (колонка "{col_name}"): {errors_series.loc[idx]}'
+                        temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
+                        error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
+                        count_error += 1
+
+
+
+
 
 
                 # Приводим телефон к формату
@@ -219,10 +353,23 @@ def processing_svod_gak(data_folder:str, end_folder:str):
                     temp_error_df = pd.DataFrame(columns=['Файл', 'Ошибка'], data=[[name_file, error_msg]])
                     error_df = pd.concat([error_df, temp_error_df], ignore_index=True)
 
+
+                temp_df['Телефон'] = temp_df['Телефон'].apply(process_number)
+
+                # Проверяем файл на дубликаты
+                error_df, count_error = check_duplicates_in_columns(
+                    df=temp_df,
+                    columns=['Email', 'Телефон'],
+                    name_file=name_file,
+                    error_df=error_df,
+                    row_num=row_num,
+                    count_error=count_error,
+                )
+
+
                 if count_error != 0:
                     continue
 
-                temp_df['Телефон'] = temp_df['Телефон'].apply(process_number)
 
 
 
@@ -313,7 +460,6 @@ def processing_svod_gak(data_folder:str, end_folder:str):
 
 if __name__ == '__main__':
     main_data_folder= 'data/Члены ГЭК'
-    main_data_folder = 'data/Эксперименты'
     main_end_folder = 'data/Результат ГЭК'
 
     processing_svod_gak(main_data_folder, main_end_folder)

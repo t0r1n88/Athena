@@ -229,7 +229,7 @@ def proccessing_report_expert_da_2026():
 
 if __name__ == '__main__':
     window = Tk()
-    window.title('Афина ver 2.1')
+    window.title('Афина ver 2.2')
     window.geometry('700x860')
     window.resizable(False, False)
 
