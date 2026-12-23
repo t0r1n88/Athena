@@ -769,6 +769,18 @@ def processing_svod_expert_da(data_folder:str,end_folder:str):
         svod__wb = del_sheet(svod__wb, ['Sheet', 'Sheet1', 'Для подсчета'])
         svod__wb.save(f'{end_folder}/Свод Эксперты_{current_time}.xlsx')
 
+        # Находим дубликаты в колонках СНИЛС и Email
+        dupl_df_snils = main_df[main_df.duplicated(subset=['СНИЛС'],keep=False)]
+        dupl_df_snils = dupl_df_snils.sort_values(by='СНИЛС')
+        dupl_df_email = main_df[main_df.duplicated(subset=['Email'],keep=False)]
+        dupl_df_email = dupl_df_email.sort_values(by='Email')
+        dupl_df_phone = main_df[main_df.duplicated(subset=['Телефон'],keep=False)]
+        dupl_df_phone = dupl_df_phone.sort_values(by='Телефон')
+
+        dupl_wb = write_df_aligment_to_excel({'Email':dupl_df_email,'СНИЛС':dupl_df_snils,'Телефон':dupl_df_phone},write_index=False)
+        dupl_wb = del_sheet(dupl_wb,['Sheet', 'Sheet1', 'Для подсчета'])
+        dupl_wb.save(f'{end_folder}/Дубликаты в своде Э_{current_time}.xlsx')
+
 
         svod_error_wb = write_df_aligment_to_excel(
             {'Ошибки': error_df

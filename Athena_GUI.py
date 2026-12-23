@@ -270,7 +270,7 @@ def proccessing_report_tech_expert_da_2026():
 
 if __name__ == '__main__':
     window = Tk()
-    window.title('Афина ver 2.2')
+    window.title('Афина ver 2.3')
     window.geometry('700x860')
     window.resizable(False, False)
 
@@ -370,7 +370,7 @@ if __name__ == '__main__':
     # Создаем метку для описания назначения программы
     lbl_hello_tech_expert_da_2026 = Label(tab_tech_expert_da_2026,
                                           text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
-                                               'Программа для проверки и исправления ошибок в списках технических экспертов ДЭ\n'
+                                               'Программа для проверки и исправления ошибок\n в списках технических экспертов ДЭ\n'
                                                'для последующей загрузки в https://dp.firpo.ru/')
     lbl_hello_tech_expert_da_2026.grid(column=0, row=0, padx=10, pady=25)
 
@@ -406,46 +406,46 @@ if __name__ == '__main__':
                                                       )
     btn_proccessing_data_tech_expert_da_2026.grid(column=0, row=4, padx=10, pady=10)
 
-    """Создаем вкладку для свода БЦК 2026"""
-    tab_bck2026 = ttk.Frame(tab_control)
-    tab_control.add(tab_bck2026, text='Свод по БЦК')
-    tab_control.pack(expand=1, fill='both')
-    # Добавляем виджеты на вкладку Создание образовательных программ
-    # Создаем метку для описания назначения программы
-    lbl_hello_bck2026 = Label(tab_bck2026,
-                              text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
-                                   'Данные по БЦК')
-    lbl_hello_bck2026.grid(column=0, row=0, padx=10, pady=25)
-
-    # Картинка
-    path_to_img_bck2026 = resource_path('logo.png')
-
-    img_bck2026 = PhotoImage(file=path_to_img_bck2026)
-    Label(tab_bck2026,
-          image=img_bck2026
-          ).grid(column=1, row=0, padx=10, pady=25)
-
-    # Создаем кнопку Выбрать файл с данными
-    btn_choose_data_bck2026 = Button(tab_bck2026, text='1) Выберите папку с данными', font=('Arial Bold', 20),
-                                     command=select_data_folder_bck2026
-                                     )
-    btn_choose_data_bck2026.grid(column=0, row=2, padx=10, pady=10)
-
-    # Создаем кнопку для выбора папки куда будут генерироваться файлы
-
-    btn_choose_end_folder_bck2026 = Button(tab_bck2026, text='2) Выберите конечную папку', font=('Arial Bold', 20),
-                                           command=select_end_folder_bck2026
-                                           )
-    btn_choose_end_folder_bck2026.grid(column=0, row=3, padx=10, pady=10)
-
-    # Создаем кнопку обработки данных
-
-    btn_proccessing_data_bck2026 = Button(tab_bck2026, text='3) Обработать данные', font=('Arial Bold', 20),
-                                          command=proccessing_report_bck2026
-                                          )
-    btn_proccessing_data_bck2026.grid(column=0, row=4, padx=10, pady=10)
-
-
+    # """Создаем вкладку для свода БЦК 2026"""
+    # tab_bck2026 = ttk.Frame(tab_control)
+    # tab_control.add(tab_bck2026, text='Свод по БЦК')
+    # tab_control.pack(expand=1, fill='both')
+    # # Добавляем виджеты на вкладку Создание образовательных программ
+    # # Создаем метку для описания назначения программы
+    # lbl_hello_bck2026 = Label(tab_bck2026,
+    #                           text='Центр опережающей профессиональной подготовки Республики Бурятия\n'
+    #                                'Данные по БЦК')
+    # lbl_hello_bck2026.grid(column=0, row=0, padx=10, pady=25)
+    #
+    # # Картинка
+    # path_to_img_bck2026 = resource_path('logo.png')
+    #
+    # img_bck2026 = PhotoImage(file=path_to_img_bck2026)
+    # Label(tab_bck2026,
+    #       image=img_bck2026
+    #       ).grid(column=1, row=0, padx=10, pady=25)
+    #
+    # # Создаем кнопку Выбрать файл с данными
+    # btn_choose_data_bck2026 = Button(tab_bck2026, text='1) Выберите папку с данными', font=('Arial Bold', 20),
+    #                                  command=select_data_folder_bck2026
+    #                                  )
+    # btn_choose_data_bck2026.grid(column=0, row=2, padx=10, pady=10)
+    #
+    # # Создаем кнопку для выбора папки куда будут генерироваться файлы
+    #
+    # btn_choose_end_folder_bck2026 = Button(tab_bck2026, text='2) Выберите конечную папку', font=('Arial Bold', 20),
+    #                                        command=select_end_folder_bck2026
+    #                                        )
+    # btn_choose_end_folder_bck2026.grid(column=0, row=3, padx=10, pady=10)
+    #
+    # # Создаем кнопку обработки данных
+    #
+    # btn_proccessing_data_bck2026 = Button(tab_bck2026, text='3) Обработать данные', font=('Arial Bold', 20),
+    #                                       command=proccessing_report_bck2026
+    #                                       )
+    # btn_proccessing_data_bck2026.grid(column=0, row=4, padx=10, pady=10)
+    #
+    #
 
 
 
